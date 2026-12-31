@@ -1,5 +1,4 @@
 import { gsap } from "gsap";
-import { IMG } from "./data";
 
 const DUST_LINGER = 6; // s the dust keeps falling from a resting pointer
 const COLORS = ["#fff1cf", "#ffe08a", "#fccb4e"];
@@ -77,7 +76,7 @@ export function createDust(canvas, hero, { signal }) {
 }
 
 // the ribbon is one picture drawn in thin slices, so a wave can travel through it
-export function createRibbon(canvas, { reduced, signal, src = `${IMG}/ribbon-waves.webp`, W = 1440, H = 305, top = 70 }) {
+export function createRibbon(canvas, { reduced, signal, src, W = 1440, H = 305, top = 70 }) {
   const ctx = canvas.getContext("2d");
   const img = new Image();
   const PAD = 16; // head room for the wave
