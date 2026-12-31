@@ -7,7 +7,7 @@ import { createDesktopMotion } from "./desktop-motion";
 import { createDust, createRibbon } from "./effects";
 import { createGestures } from "./gestures";
 import Logo from "./logo";
-import Nav from "./nav";
+import Navbar from "../../layout/navbar";
 import SoundButton from "./sound-button";
 import { createStrings } from "./strings";
 
@@ -91,7 +91,7 @@ export default function DesktopHero() {
 
   return (
     <>
-      <Nav ref={nav} />
+      <Navbar ref={nav} />
       <section ref={root} aria-label="Alcheringa 2027" className="relative h-svh w-full touch-pan-y select-none overflow-hidden bg-[#0b0214]">
         {/* sky, sun and dunes */}
         <Frame>

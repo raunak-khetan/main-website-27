@@ -5,7 +5,7 @@ import { IMG } from "./data";
 import { createDust, createRibbon } from "./effects";
 import { createMotion } from "./motion";
 import Logo from "./logo";
-import Nav from "./nav";
+import Navbar from "../../layout/navbar";
 import { dropReach, openLight, whenReady } from "./reveal";
 import SoundButton from "./sound-button";
 import { createStrings, pinned } from "./strings";
@@ -169,7 +169,7 @@ export default function MobileHero() {
 
   return (
     <>
-    <Nav ref={nav} />
+    <Navbar ref={nav} />
     <section ref={root} aria-label="Alcheringa 2027" style={SIZES} className="relative h-lvh w-full touch-pan-y select-none overflow-hidden bg-[#0b0214]">
       <div className="absolute inset-0" style={VARS}>
         {/* sky and sun */}

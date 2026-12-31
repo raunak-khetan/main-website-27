@@ -1,7 +1,7 @@
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { FRAME, LOGO, SUN, WIRES } from "./desktop-data";
-import { navUnit } from "./nav";
+import { navUnit } from "../../layout/navbar";
 import { dropReach, openLight, whenReady } from "./reveal";
 
 gsap.registerPlugin(ScrollTrigger);
