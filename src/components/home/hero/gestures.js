@@ -1,5 +1,4 @@
 import { chord, letterNote, sparkle } from "./audio";
-import { STRINGS } from "./data";
 
 // sounds and bursts for the wings, the title and press-and-hold
 export function createGestures(hero, { canvas, dust, motion, signal }) {
@@ -15,7 +14,7 @@ export function createGestures(hero, { canvas, dust, motion, signal }) {
 
   hero.querySelectorAll("[data-letter]").forEach((letter, i) => {
     letter.addEventListener("pointerdown", () => {
-      letterNote(i % STRINGS.length, 0.25);
+      letterNote(i % 6, 0.25);
       motion.ripple(i);
     }, { signal });
   });

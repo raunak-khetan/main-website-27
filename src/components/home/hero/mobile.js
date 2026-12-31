@@ -1,24 +1,28 @@
+import { gsap } from "gsap";
 import { useEffect, useRef } from "react";
 import { createGestures } from "./gestures";
 import { IMG } from "./data";
 import { createDust, createRibbon } from "./effects";
 import { createMotion } from "./motion";
+import Logo from "./logo";
+import Nav from "./nav";
+import { dropReach, openLight, whenReady } from "./reveal";
 import SoundButton from "./sound-button";
-import { createStrings } from "./strings";
+import { createStrings, pinned } from "./strings";
 
 // Positions come from the Figma frame "Mobile / Hero / 1 Arrival" (402 x 874).
 const W = 402;
 const H = 874;
 const SUN_Y = 372;
-const SRC = `${IMG}/mobile`;
+const LOGO_BOX = { x: 32, y: 166, w: 338, h: 169.7 };
 
 const STRINGS = [
-  { note: 0, edge: "corner", p: [0, 0, -24, 122, 79, 173, 53, 214] },
-  { note: 1, edge: "top", p: [68, 0, 150, 77, 39, 186, 123, 195] },
-  { note: 2, edge: "left", p: [0, 262, 22, 289, 23, 244, 42, 255] },
-  { note: 5, edge: "corner", p: [402, 0, 426, 122, 323, 173, 349, 214] },
-  { note: 4, edge: "top", p: [334, 0, 252, 87, 363, 183, 279, 195] },
-  { note: 3, edge: "right", p: [402, 262, 380, 272, 379, 253, 360, 255] },
+  { note: 0, edge: "corner", p: [0, 0, -24, 122, 79, 173, 45, 227] },
+  { note: 1, edge: "top", p: [68, 0, 150, 77, 39, 186, 119, 204] },
+  { note: 2, edge: "left", p: [0, 262, 22, 289, 23, 244, 45, 253] },
+  { note: 5, edge: "corner", p: [402, 0, 426, 122, 323, 173, 357, 227] },
+  { note: 4, edge: "top", p: [334, 0, 252, 87, 363, 183, 283, 204] },
+  { note: 3, edge: "right", p: [402, 262, 380, 272, 379, 253, 357, 253] },
 ];
 
 // --t sizes the title group and --b the scenery; both shrink on short screens
@@ -28,12 +32,8 @@ const unit = (v, n) => `calc(var(${v}) * ${n / W})`;
 
 function Art({ name, className = "", ...props }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={`${SRC}/${name}`} alt="" draggable={false} className={className} {...props} />;
+  return <img src={`${IMG}/${name}`} alt="" draggable={false} className={`max-w-none select-none ${className}`} {...props} />;
 }
-
-// on short screens the scenery is narrower than the screen, so its cut edges fade out
-// only screens wider than 1:2 need it, and a mask is costly to redraw, so taller phones skip it
-const SOFT = "[@media(min-aspect-ratio:1/2)]:[mask-image:linear-gradient(90deg,transparent,#000_calc(100cqw-var(--b)),#000_calc(100%-100cqw+var(--b)),transparent)]";
 
 // a box in design units, centred on the screen and measured up from the bottom
 const bottomBox = (x, y, w, h) => ({
@@ -44,41 +44,34 @@ const bottomBox = (x, y, w, h) => ({
   height: unit("--b", h),
 });
 
-// shows one part of a full-screen layer inside a box of that size
-const part = (x, y, w, h) => ({
-  position: "absolute",
-  left: `${(-x / w) * 100}%`,
-  top: `${(-y / h) * 100}%`,
-  width: `${(W / w) * 100}%`,
-  height: `${(H / h) * 100}%`,
-  maxWidth: "none",
-});
-
-// the logo, placed as in Figma, in title units
+// a box in title units
 const at = (x, y, w, h) => ({ position: "absolute", left: unit("--t", x), top: unit("--t", y), width: unit("--t", w), height: unit("--t", h) });
 
-function Logo() {
-  return (
-    <div data-pop className="absolute inset-0 motion-safe:opacity-0">
-      <Art name="logo/back.svg" fetchPriority="high" style={at(32, 166.23, 337.7, 164.3)} />
-      <Art name="logo/letters.svg" fetchPriority="high" style={at(45.5, 214.8, 316.2, 81.3)} />
-      <Art name="logo/waves.svg" fetchPriority="high" style={at(132.5, 174.9, 141.8, 146.6)} />
-      <div style={at(49, 216.7, 80.5, 24.6)} className="flex items-center justify-center">
-        <Art name="logo/iit.svg" className="flex-none rotate-[-4.66deg] scale-y-97 skew-x-[-13.27deg]" style={{ width: unit("--t", 78), height: unit("--t", 26), marginTop: unit("--t", -7.5) }} />
-      </div>
-      <div style={at(269.2, 198.5, 83, 58.1)} className="flex items-center justify-center">
-        <Art name="logo/date.svg" className="flex-none rotate-[28.06deg] scale-y-98 skew-x-[11.92deg]" style={{ width: unit("--t", 88.7), height: unit("--t", 24), marginTop: unit("--t", -7) }} />
-      </div>
-    </div>
-  );
-}
+// the character, with the wings at the same size and place on it as on desktop
+const LADY = { x: 26, y: 470, w: 350, h: 339 };
+const WINGS = { x: -1, y: 548, w: 404, h: 127 };
+
+// each ribbon reaches in from its edge; the canvas keeps head room for the wave
+const RIBBON = { y: 618, w: 300, h: 137 };
+const PAD = (16 * RIBBON.w) / 725;
+
+// one side's flowers in a 140 x 290 corner, back to front: [art, x, y, w, h]; the right side mirrors it
+const CLUSTER = [
+  ["f4", -34, 38, 100, 116],
+  ["f2", 6, 128, 62, 60],
+  ["f1", -52, 148, 150, 172],
+  ["f5", 48, 196, 72, 71],
+  ["f3", 14, 224, 112, 87],
+  ["f6", 88, 262, 52, 31],
+];
 
 const FILL = "pointer-events-none absolute inset-0 h-full w-full";
 
 export default function MobileHero() {
   const root = useRef(null);
   const strings = useRef(null);
-  const ribbon = useRef(null);
+  const ribbons = useRef([]);
+  const nav = useRef(null);
   const dust = useRef(null);
 
   useEffect(() => {
@@ -99,10 +92,55 @@ export default function MobileHero() {
     let view = measure();
     const getView = () => view;
 
-    const ribbonFx = createRibbon(ribbon.current, { reduced, signal, src: `${SRC}/ribbons.webp`, W, H: 254, top: 20 });
+    const ribbonFx = ["left", "right"].map((side, i) =>
+      createRibbon(ribbons.current[i], { reduced, signal, src: `${IMG}/ribbon-${side}.webp`, W: 725, H: 330, top: 0 }));
+    // the small logo appears in the nav once the big one has left, and the nav darkens on yellow
+    const onScroll = () => {
+      nav.current.dataset.logo = window.scrollY > hero.clientHeight * 0.6 ? "on" : "off";
+      nav.current.dataset.tone = window.scrollY > hero.clientHeight * 1.1 ? "light" : "dark";
+    };
+    window.addEventListener("scroll", onScroll, { passive: true, signal });
+    onScroll();
     const dustFx = reduced ? null : createDust(dust.current, hero, { signal });
-    const stringFx = createStrings(strings.current, getView, { reduced, signal, onPluck: dustFx?.burst, set: STRINGS });
+    // the logo bobs from its strings, which drop in after the light has opened
+    const logo = hero.querySelector("[data-bob]");
+    const veil = hero.querySelector("[data-veil]");
+    const landed = STRINGS.map(() => false);
+    let openAt = null;
+    let bob = 0;
+    const curve = (i) => {
+      const [start, c1, c2, end] = pinned(STRINGS[i], view);
+      let reach = 1;
+      if (!reduced) {
+        const drop = dropReach(openAt === null ? 0 : gsap.ticker.time - openAt, i);
+        reach = drop.reach;
+        if (drop.done && !landed[i]) {
+          landed[i] = true;
+          stringFx.pluck(i, i < 3 ? 6 : -6);
+        }
+      }
+      if (reach <= 0.001) return null;
+      const from = (point, dy = 0) => [start[0] + (point[0] - start[0]) * reach, start[1] + (point[1] + dy - start[1]) * reach];
+      return [start, from(c1), from(c2, bob), from(end, bob)];
+    };
+    const sway = (t) => {
+      if (window.scrollY > hero.clientHeight * 0.3) return;
+      bob = (Math.sin(t * 1.25) * 2.6 + Math.sin(t * 2.1 + 1) * 0.9) * view.s;
+      logo.style.transform = `translateY(${bob}px) rotate(${Math.sin(t * 0.8) * 0.35}deg)`;
+    };
+    // added before the strings, so they read this frame's bob
+    if (!reduced) gsap.ticker.add(sway);
+    const stringFx = createStrings(strings.current, getView, { reduced, signal, onPluck: dustFx?.burst, set: STRINGS, curve });
     stringFx.layout();
+    let light = null;
+    if (reduced) veil.style.display = "none";
+    else {
+      whenReady([...hero.querySelectorAll("img[data-key]")]).then(() => {
+        if (signal.aborted) return;
+        openAt = gsap.ticker.time;
+        light = openLight(veil, view.vw / 2, SUN_Y * view.s);
+      });
+    }
     const motion = createMotion(hero, getView, { reduced, signal, sunAt: () => `50% ${SUN_Y * view.s}px` });
     createGestures(hero, { canvas: dust.current, dust: dustFx, motion, signal });
 
@@ -116,53 +154,85 @@ export default function MobileHero() {
 
     return () => {
       abort.abort();
+      gsap.ticker.remove(sway);
+      light?.kill();
       observer.disconnect();
       motion.destroy();
       stringFx.destroy();
-      ribbonFx.destroy();
+      ribbonFx.forEach((r) => r.destroy());
       dustFx?.destroy();
     };
   }, []);
 
-  const rays = 1150;
-  const sun = (size) => ({ ...at(W / 2 - size / 2, SUN_Y - size / 2, size, size) });
+  const rays = 1100;
   const centred = { position: "absolute", top: 0, left: "calc(50% - var(--t) / 2)", width: "var(--t)" };
 
   return (
-    <section ref={root} aria-label="Alcheringa 2027" style={SIZES} className="relative h-lvh w-full touch-pan-y select-none overflow-hidden bg-[#140c2c]">
+    <>
+    <Nav ref={nav} />
+    <section ref={root} aria-label="Alcheringa 2027" style={SIZES} className="relative h-lvh w-full touch-pan-y select-none overflow-hidden bg-[#0b0214]">
       <div className="absolute inset-0" style={VARS}>
         {/* sky and sun */}
         <div data-camera className="pointer-events-none absolute inset-0">
-          <Art name="sky-cap.webp" className="absolute inset-x-0 top-0 w-full" />
-          <Art name="sky.webp" fetchPriority="high" className={`${FILL} object-cover`} />
+          <Art name="sky.webp" fetchPriority="high" data-key className={`${FILL} object-cover`} />
           <div style={centred}>
-            <div style={sun(rays)}>
-              <Art name="rays.webp" data-rays className={`${FILL} will-change-transform`} />
+            {/* the sun sits a little off the middle of its picture, and turns about itself */}
+            <div style={at(W / 2 - rays * 0.4905, SUN_Y - rays * 0.817 * 0.5119, rays, rays * 0.817)}>
+              <Art name="sun.webp" data-rays className={`${FILL} will-change-transform`} style={{ transformOrigin: "49.05% 51.19%" }} />
             </div>
-            <div data-bloom style={sun(420)} className="bg-[radial-gradient(closest-side,rgba(255,240,190,.75),rgba(255,214,110,.35)_45%,transparent)]" />
+            <div data-bloom style={at(W / 2 - 190, SUN_Y - 128, 380, 256)}>
+              <Art name="glow.webp" className={FILL} />
+            </div>
           </div>
         </div>
 
         <div data-fly="down" className="pointer-events-none absolute inset-0">
           <div data-drift className="absolute -inset-x-2 inset-y-0">
-            <Art name="dunes.webp" className={`${FILL} object-cover object-bottom`} />
+            <Art name="dunes.webp" className="absolute inset-x-0 bottom-0 w-full object-cover object-top" style={{ height: unit("--b", 320) }} />
           </div>
         </div>
-        <Art name="shade.webp" className={FILL} />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_95%_at_50%_40%,transparent_62%,#0b021466)]" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[21%] bg-[linear-gradient(#0b0214,transparent)] opacity-85" />
 
-        {/* character, ribbons, wings */}
-        <div data-fly="land" className="pointer-events-none absolute inset-0">
-          <div data-breathe className="absolute inset-0">
-            <div style={bottomBox(0, 437, W, 437)} className={`overflow-hidden ${SOFT}`}>
-              <Art name="character.webp" fetchPriority="high" style={part(0, 437, W, 437)} />
+        {/* the dark red circles peeking in from the top corners */}
+        {["left", "right"].map((side) => (
+          <div key={side} data-fly={side} className="pointer-events-none absolute inset-0">
+            <div data-orb className="absolute" style={{ [side]: unit("--b", -92), top: "9%", width: unit("--b", 150), height: unit("--b", 152) }}>
+              <Art name="orb.webp" className={`h-full w-full ${side === "right" ? "-scale-x-100" : ""}`} />
             </div>
           </div>
-          {/* one canvas across the whole width, so the ribbons reach both edges */}
-          <canvas ref={ribbon} aria-hidden="true" className="absolute inset-x-0 bottom-0 w-full" style={{ height: unit("--b", 270.2), marginBottom: unit("--b", -8.1) }} />
+        ))}
+
+        {/* ribbons, wood, character and wings */}
+        <div data-fly="land" className="pointer-events-none absolute inset-0">
+          {["left", "right"].map((side, i) => (
+            <canvas
+              key={side}
+              ref={(el) => { ribbons.current[i] = el; }}
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                [side]: 0,
+                bottom: unit("--b", H - RIBBON.y - RIBBON.h - PAD),
+                width: unit("--b", RIBBON.w),
+                height: unit("--b", RIBBON.h + PAD * 2),
+                // slide the outer end off the screen so the wave sits beside the character
+                translate: `${side === "left" ? "-12%" : "12%"} 0`,
+              }}
+            />
+          ))}
+          {["left", "right"].map((side) => (
+            <Art key={side} name={`wood-${side}.webp`} className="absolute" style={{ [side]: 0, bottom: unit("--b", 78), width: unit("--b", 215) }} />
+          ))}
           <div data-breathe className="absolute inset-0">
-            <div data-wings style={bottomBox(0, 540, W, 200)} className={`pointer-events-auto [perspective:900px] ${SOFT}`}>
-              <Art name="wings.webp" fetchPriority="high" data-wing="left" style={{ ...part(0, 540, W, 200), clipPath: "inset(0 50% 0 0)" }} />
-              <Art name="wings.webp" data-wing="right" style={{ ...part(0, 540, W, 200), clipPath: "inset(0 0 0 50%)" }} />
+            <div style={bottomBox(LADY.x, LADY.y, LADY.w, LADY.h)}>
+              <Art name="character.webp" fetchPriority="high" data-key className={FILL} />
+            </div>
+          </div>
+          <div data-breathe className="absolute inset-0">
+            <div data-wings style={bottomBox(WINGS.x, WINGS.y, WINGS.w, WINGS.h)} className="pointer-events-auto [perspective:900px]">
+              <Art name="wing-left.svg" fetchPriority="high" data-wing="left" className="absolute left-0 top-0 h-full w-1/2 origin-[100%_55%]" />
+              <Art name="wing-right.svg" fetchPriority="high" data-wing="right" className="absolute right-0 top-0 h-full w-1/2 origin-[0_55%]" />
             </div>
           </div>
         </div>
@@ -175,15 +245,13 @@ export default function MobileHero() {
         {/* logo and welcome line */}
         <div data-title className="pointer-events-none absolute inset-0">
           <div style={centred}>
-            <h1 aria-label="Alcheringa, IIT Guwahati, 4 to 7 February 2027">
-              <span data-letter aria-hidden="true" className="pointer-events-auto block" style={at(32, 166, 338, 165)}>
-                <span className="absolute block" style={at(-32, -166, W, 400)}>
-                  <Logo />
-                </span>
-              </span>
-            </h1>
+            <div style={at(LOGO_BOX.x, LOGO_BOX.y, LOGO_BOX.w, LOGO_BOX.h)}>
+              <div data-bob className="h-full w-full">
+                <Logo />
+              </div>
+            </div>
             <p
-              className="text-center font-medium text-[#fff1d6]"
+              className="text-center font-medium text-[#fff1d6] [text-shadow:0_1px_8px_#0b0214]"
               style={{ ...at(46, 349, 310, 41), fontSize: unit("--t", 15), lineHeight: unit("--t", 20.25), letterSpacing: unit("--t", 0.67) }}
             >
               Welcome to Northeast India&rsquo;s largest cultural fest
@@ -195,17 +263,21 @@ export default function MobileHero() {
         {["left", "right"].map((side) => (
           <div key={side} data-fly={side} className="pointer-events-none absolute inset-0">
             <div data-slide={side} className="absolute inset-0">
-              <div
-                data-sway
-                className="absolute bottom-0 overflow-hidden"
-                style={{ [side]: 0, width: unit("--b", 140), height: unit("--b", 290) }}
-              >
-                <Art name="flowers.webp" style={part(side === "left" ? 0 : W - 140, H - 290, 140, 290)} />
+              <div data-sway className="absolute bottom-0" style={{ [side]: 0, width: unit("--b", 140), height: unit("--b", 290) }}>
+                {CLUSTER.map(([art, x, y, w, h]) => (
+                  <Art
+                    key={art}
+                    name={`flowers/${art}.webp`}
+                    className={`absolute ${side === "right" ? "-scale-x-100" : ""}`}
+                    style={{ left: unit("--b", side === "left" ? x : 140 - x - w), top: unit("--b", y), width: unit("--b", w), height: unit("--b", h) }}
+                  />
+                ))}
               </div>
             </div>
           </div>
         ))}
-        <Art name="bottom-fade.webp" className={FILL} />
+        {/* keeps the swipe hint readable over the bright artwork */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[30%] bg-[linear-gradient(transparent,#0b021499)]" />
 
         {/* swipe hint and button */}
         <div data-fly="land" className="pointer-events-none absolute inset-0">
@@ -225,10 +297,12 @@ export default function MobileHero() {
         </div>
 
         <canvas ref={dust} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" />
-        <SoundButton />
+        <SoundButton className="bottom-[calc(1rem+100lvh-100svh)] left-4" />
         <div data-sunlight className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,#fffbe6,#ffe9a0_35%,rgba(255,214,120,.55)_70%,rgba(255,200,90,.25))] opacity-0" />
-        <div data-pale className="pointer-events-none absolute inset-0 bg-[#f7e562] opacity-0" />
+        <div data-pale className="pointer-events-none absolute inset-0 bg-[#ecdb5d] opacity-0" />
+        <div data-veil className="pointer-events-none fixed inset-0 z-50 bg-[#0b0214]" />
       </div>
     </section>
+    </>
   );
 }

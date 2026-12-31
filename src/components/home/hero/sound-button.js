@@ -7,7 +7,7 @@ import { setSound } from "./audio";
 const WAVE =
   "M3.21 26.94C8.99 26.94 12.51 40.1 17.01 40.1C21.5 40.1 30.48 8.02 35.93 8.02C41.39 8.02 46.52 33.04 52.61 33.04C58.71 33.04 60.31 27.59 64.16 27.59";
 
-export default function SoundButton() {
+export default function SoundButton({ className = "left-4 top-4 min-[760px]:left-9 min-[760px]:top-9" }) {
   const [on, setOn] = useState(false);
   const path = useRef(null);
 
@@ -45,7 +45,7 @@ export default function SoundButton() {
         setSound(!on);
         setOn(!on);
       }}
-      className="absolute left-4 top-4 z-30 grid size-12 cursor-pointer place-items-center rounded-full bg-[#e4e6ef] shadow-lg transition-transform hover:scale-105 min-[760px]:left-9 min-[760px]:top-9"
+      className={`absolute z-30 grid size-12 cursor-pointer place-items-center rounded-full bg-[#e4e6ef] shadow-lg transition-transform hover:scale-105 ${className}`}
     >
       <svg width="23" height="16" viewBox="0 0 67.36 48.12" fill="none" aria-hidden="true" className="overflow-visible">
         <path ref={path} d={WAVE} stroke="black" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />

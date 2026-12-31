@@ -1,28 +1,38 @@
 import { gsap } from "gsap";
 import { pluckNote } from "./audio";
-import { STRINGS } from "./data";
 
 // Strings behave like guitar strings: sweep the cursor across one and it is caught, pulled,
 // then let go to vibrate (a damped 1-D wave with fixed ends) and settle on its own curve.
 const N = 72; // samples per string
 const FREQUENCY = 5; // visible vibration, Hz
-const DAMPING = 4;
-const MAX_PULL = 22; // px a slow cursor can drag before it snaps free
-const SPEED_PULL = 0.012; // extra pull per px/s of cursor speed
-const SWEEP_LIMIT = 55; // px: most a fast sweep can pull
-const DRAG_LIMIT = 90; // px: most a click-drag can pull
+const DAMPING = 4.8;
+const MAX_PULL = 15; // px a slow cursor can drag before it snaps free
+const SPEED_PULL = 0.008; // extra pull per px/s of cursor speed
+const SWEEP_LIMIT = 36; // px: most a fast sweep can pull
+const DRAG_LIMIT = 60; // px: most a click-drag can pull
 const TAP = 34; // px: touch taps this close pluck a string
 const SWAY = 2.5; // px of idle drift
 const GRAB = 16; // px: a press this close takes hold of a string
 const THINNEST = 0.45; // share of its width a fully stretched string keeps
 const WOBBLE_EVERY = 2; // s
-const WOBBLE_KICK = 130; // px/s, about 4 px of swing
+const WOBBLE_KICK = 90; // px/s, about 4 px of swing
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 
-// screen-space home points: the start sticks to the screen edge, the end to the title
-function sample({ edge, p }, view) {
+// points along a cubic curve
+const along = (pts) => Array.from({ length: N }, (_, i) => {
+  const t = i / (N - 1);
+  const u = 1 - t;
+  const k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+  return [
+    k.reduce((a, v, j) => a + v * pts[j][0], 0),
+    k.reduce((a, v, j) => a + v * pts[j][1], 0),
+  ];
+});
+
+// screen-space control points: the start sticks to the screen edge, the end to the title
+export function pinned({ edge, p }, view) {
   const { vw } = view;
   const { s, ox, oy } = view.title;
   const pts = [0, 2, 4, 6].map((i) => [ox + p[i] * s, oy + p[i + 1] * s]);
@@ -39,18 +49,11 @@ function sample({ edge, p }, view) {
   pts[1] = [pts[1][0] + (dx * 2) / 3, pts[1][1] + (dy * 2) / 3];
   pts[2] = [pts[2][0] + dx / 3, pts[2][1] + dy / 3];
 
-  return Array.from({ length: N }, (_, i) => {
-    const t = i / (N - 1);
-    const u = 1 - t;
-    const k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
-    return [
-      k.reduce((a, v, j) => a + v * pts[j][0], 0),
-      k.reduce((a, v, j) => a + v * pts[j][1], 0),
-    ];
-  });
+  return pts;
 }
 
-export function createStrings(svg, getView, { reduced, signal, onPluck, set = STRINGS }) {
+// `curve(i)` gives a string's four control points every frame, or null while it is not there yet
+export function createStrings(svg, getView, { reduced, signal, onPluck, set, curve }) {
   const lines = [...svg.querySelectorAll("[data-line]")];
   const glows = [...svg.querySelectorAll("[data-glow]")];
   const dots = [...svg.querySelectorAll("circle")];
@@ -72,6 +75,7 @@ export function createStrings(svg, getView, { reduced, signal, onPluck, set = ST
   }));
   const pointer = { x: 0, y: 0, t: 0, speed: 0, mouse: false, inside: false };
   let time = 0;
+  let frame = 0;
   let nextWobble = WOBBLE_EVERY;
   let width = 3.3;
   // phones redraw a string only while it is moving
@@ -113,29 +117,42 @@ export function createStrings(svg, getView, { reduced, signal, onPluck, set = ST
     }
   };
 
+  // where the string rests, and which way is sideways at each point of it
+  const rest = (st, home) => {
+    st.home = home;
+    st.len = 0;
+    st.normal = home.map((point, j) => {
+      const a = home[Math.max(0, j - 1)];
+      const b = home[Math.min(N - 1, j + 1)];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      if (j) st.len += Math.hypot(point[0] - a[0], point[1] - a[1]);
+      return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+    });
+    const end = home[N - 1];
+    st.dot.setAttribute("cx", end[0]);
+    st.dot.setAttribute("cy", end[1]);
+  };
+
+  const follow = (st, i) => {
+    const pts = curve(i);
+    st.hidden = !pts;
+    st.el.style.display = st.dot.style.display = pts ? "" : "none";
+    if (pts) rest(st, along(pts));
+  };
+
   const layout = () => {
     const view = getView();
     width = Math.max(1.5, 3.3 * view.title.s);
     strings.forEach((st, i) => {
-      st.home = sample(set[i], view);
-      st.len = 0;
-      st.normal = st.home.map((point, j) => {
-        const a = st.home[Math.max(0, j - 1)];
-        const b = st.home[Math.min(N - 1, j + 1)];
-        const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        if (j) st.len += Math.hypot(point[0] - a[0], point[1] - a[1]);
-        return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
-      });
+      if (curve) follow(st, i);
+      else rest(st, along(pinned(set[i], view)));
       st.u.fill(0);
       st.v.fill(0);
       st.grab = null;
       st.prevD = null;
-      const end = st.home[N - 1];
-      st.dot.setAttribute("cx", end[0]);
-      st.dot.setAttribute("cy", end[1]);
       st.dot.setAttribute("r", Math.max(3, 5 * view.title.s));
       st.glow.setAttribute("stroke-width", width * 2.6);
-      render(st);
+      if (!st.hidden && st.home.length) render(st);
     });
   };
 
@@ -167,7 +184,7 @@ export function createStrings(svg, getView, { reduced, signal, onPluck, set = ST
     const j = clamp(at, 2, N - 3);
     shape(st, amp, j);
     st.grab = null;
-    const strength = clamp(Math.abs(amp) / 74, 0.15, 1);
+    const strength = clamp(Math.abs(amp) / 50, 0.15, 1);
     pluckNote(st.note, 0.25 + strength * 0.75);
     const pos = (st.len * j) / (N - 1);
     gsap.killTweensOf(st.pulse);
@@ -233,7 +250,7 @@ export function createStrings(svg, getView, { reduced, signal, onPluck, set = ST
     }
     for (const st of strings) {
       const hit = probe(st, x, y);
-      if (hit.near && Math.abs(hit.d) < TAP) release(st, hit.d >= 0 ? 18 : -18, hit.j);
+      if (hit.near && Math.abs(hit.d) < TAP) release(st, hit.d >= 0 ? 12 : -12, hit.j);
     }
   }, { signal });
 
@@ -256,7 +273,13 @@ export function createStrings(svg, getView, { reduced, signal, onPluck, set = ST
         st.awake = true;
       }
     }
-    for (const st of strings) {
+    frame++;
+    for (const [i, st] of strings.entries()) {
+      // to spare a phone, a string at rest follows the logo at half rate, and not once scrolled away
+      if (curve && calm && !st.awake && !st.grab && st.pulse.a <= 0.01 &&
+          (frame % 2 || window.scrollY > window.innerHeight * 0.3)) continue;
+      if (curve) follow(st, i);
+      if (st.hidden) continue;
       if (st.grab?.held) {
         const [x, y] = st.home[st.grab.j];
         const [nx, ny] = st.normal[st.grab.j];
@@ -266,7 +289,7 @@ export function createStrings(svg, getView, { reduced, signal, onPluck, set = ST
       } else if (live) {
         const hit = probe(st, pointer.x, pointer.y);
         // crossing from one side to the other catches the string
-        if (!st.grab && hit.near && st.prevD !== null && Math.sign(hit.d) !== Math.sign(st.prevD) &&
+        if (!st.grab && hit.near && st.prevD !== null && (!curve || performance.now() - pointer.t < 120) && Math.sign(hit.d) !== Math.sign(st.prevD) &&
             Math.abs(st.prevD) < 260 && hit.j > 1 && hit.j < N - 2) {
           st.grab = { j: hit.j };
         }
@@ -284,13 +307,25 @@ export function createStrings(svg, getView, { reduced, signal, onPluck, set = ST
       }
       const moving = st.awake || st.grab || st.pulse.a > 0.01;
       step(st, dt);
-      if (!calm || moving) render(st);
+      if (curve || !calm || moving) render(st);
     }
   };
   gsap.ticker.add(tick);
 
   return {
     layout,
+    // a silent shake, for the drop-in and for slack coming back
+    pluck: (i, amp) => {
+      const st = strings[i];
+      if (!reduced && !st.hidden && !st.grab) shape(st, amp, Math.round(N * 0.55));
+    },
+    // how far the string in hand is pulled aside, so the logo can lean with it
+    tug: () => {
+      const st = strings.find((s) => s.grab);
+      if (!st) return { x: 0, y: 0 };
+      const [nx, ny] = st.normal[st.grab.j];
+      return { x: nx * st.u[st.grab.j], y: ny * st.u[st.grab.j] };
+    },
     destroy: () => {
       gsap.ticker.remove(tick);
       strings.forEach((st) => gsap.killTweensOf(st.pulse));
