@@ -1,0 +1,67 @@
+/* Subtle top edge hint of Book -> Cards atmospheric purple glow */
+.cards-bg-layer {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 70% 55% at 50% 0%,
+      rgba(120, 64, 163, 0.24) 0%,
+      rgba(54, 8, 82, 0.2) 38%,
+      rgba(30, 0, 38, 0) 75%
+    ),
+    radial-gradient(
+      ellipse 90% 60% at 50% 100%,
+      rgba(43, 6, 66, 0.45) 0%,
+      rgba(30, 0, 38, 0) 70%
+    ),
+    var(--cards-bg);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Stars cover layer */
+.cards-stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Sun top-centre */
+.cards-sun-wrap {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(920 * var(--u));
+  height: calc(520 * var(--u));
+  pointer-events: none;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow: visible;
+}
+
+.cards-sun-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.cards-sun-rays {
+  transform-box: view-box;
+  transform-origin: 460px 6px;
+  will-change: transform;
+}
+
+@media (max-width: 812px) {
+  .cards-sun-wrap {
+    width: calc(430 * var(--um));
+    height: calc(340 * var(--um));
+    top: calc(-14 * var(--um));
+  }
+}

@@ -1,0 +1,11 @@
+.card-rays-drift {
+  transform-origin: 136.84px 200px;
+  will-change: transform;
+}
+
+@media (max-width: 812px) {
+  /* Stacked cards cover each other, so keep the word in the visible top strip */
+  .card-front-word--stacked {
+    transform: translateY(-130px);
+  }
+}

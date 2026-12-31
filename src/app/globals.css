@@ -1,2 +1,16 @@
 @import "tailwindcss";
 
+:root {
+  --cards-bg: #1e0026;
+  --base-cream: #fff1cf;
+  --cta-desktop-bg: #ecdb5d;
+  --cta-desktop-fg: #370556;
+  --cta-mobile-bg: #fccb4e;
+  --cta-mobile-fg: #18041d;
+  --cta-hover-orange: #ff6a13;
+  --font-fraunces-heading: "Georgia";
+  --font-display: "Georgia";
+  --font-ui: "Arial";
+  --font-cta: "Arial";
+}
+
